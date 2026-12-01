@@ -8,7 +8,11 @@ on:
         required: true
         type: string
       patchBranch:
-        description: 'Patch branch (format: patch-vX.Y.Z)'
+        description: 'Release branch to patch (format: release-vX.Y)'
+        required: true
+        type: string
+      patchVersion:
+        description: 'Patch version to release (format: vX.Y.Z)'
         required: true
         type: string
       environment:
@@ -109,92 +113,58 @@ jobs:
           ref: ${{ inputs.patchBranch }}
           fetch-depth: 0
 
-      - name: Validate patch versions and refs
+      - name: Validate release branch, patch version and tag
         id: patch
         run: |
-          if [[ ! "$RUNGHA_PATCH_BRANCH" =~ ^patch-v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            echo "Expected patchBranch=patch-vX.Y.Z"
+          if [[ ! "$RUNGHA_RELEASE_BRANCH" =~ ^release-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected patchBranch=release-vX.Y"
+            exit 1
+          fi
+          RELEASE_MAJOR=${BASH_REMATCH[1]}
+          RELEASE_MINOR=${BASH_REMATCH[2]}
+
+          if [[ ! "$RUNGHA_PATCH_VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected patchVersion=vX.Y.Z"
             exit 1
           fi
           PATCH_MAJOR=${BASH_REMATCH[1]}
           PATCH_MINOR=${BASH_REMATCH[2]}
-          PATCH_VERSION="${RUNGHA_PATCH_BRANCH#patch-v}"
-          PATCH_TAG="v$PATCH_VERSION"
-          BASE_VERSION="v${PATCH_MAJOR}.${PATCH_MINOR}.0"
-
-          if [[ "$PATCH_TAG" == "$BASE_VERSION" ]]; then
-            echo "Patch version must be later than the base tag $BASE_VERSION"
-            exit 1
-          fi
-          if ! git ls-remote --quiet --exit-code origin "refs/tags/$BASE_VERSION" >/dev/null; then
-            echo "Base tag $BASE_VERSION does not exist"
+          if [[ "$PATCH_MAJOR" != "$RELEASE_MAJOR" || "$PATCH_MINOR" != "$RELEASE_MINOR" ]]; then
+            echo "Patch version must match release branch $RUNGHA_RELEASE_BRANCH"
             exit 1
           fi
 
-          RELEASE_BRANCH="release-v${PATCH_MAJOR}.${PATCH_MINOR}"
-          if git ls-remote --quiet --exit-code origin "refs/heads/$RELEASE_BRANCH" >/dev/null; then
-            RELEASE_BRANCH_EXISTS=true
-          else
-            RELEASE_BRANCH_EXISTS=false
-            echo "Release branch $RELEASE_BRANCH does not exist; it will be created from tag $BASE_VERSION"
-          fi
-          if ! git ls-remote --quiet --exit-code origin "refs/heads/$RUNGHA_PATCH_BRANCH" >/dev/null; then
-            echo "Patch branch $RUNGHA_PATCH_BRANCH does not exist"
-            exit 1
-          fi
-          if git ls-remote --quiet --exit-code origin "refs/tags/$PATCH_TAG" >/dev/null; then
-            echo "Tag $PATCH_TAG already exists"
-            exit 1
-          fi
-
-          echo "RELEASE_BRANCH=$RELEASE_BRANCH" >> "$GITHUB_OUTPUT"
-          echo "RELEASE_BRANCH_EXISTS=$RELEASE_BRANCH_EXISTS" >> "$GITHUB_OUTPUT"
-          echo "PATCH_VERSION=$PATCH_VERSION" >> "$GITHUB_OUTPUT"
+          PATCH_TAG="$RUNGHA_PATCH_VERSION"
+          PATCH_VERSION="${RUNGHA_PATCH_VERSION#v}"
+          echo "RELEASE_BRANCH=$RUNGHA_RELEASE_BRANCH" >> "$GITHUB_OUTPUT"
           echo "PATCH_TAG=$PATCH_TAG" >> "$GITHUB_OUTPUT"
-          echo "BASE_VERSION=$BASE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "PATCH_VERSION=$PATCH_VERSION" >> "$GITHUB_OUTPUT"
         env:
-          RUNGHA_PATCH_BRANCH: ${{ inputs.patchBranch }}
+          RUNGHA_RELEASE_BRANCH: ${{ inputs.patchBranch }}
+          RUNGHA_PATCH_VERSION: ${{ inputs.patchVersion }}
 
-      - name: Checkout release branch and prepare temporary branch
+      - name: Check out release branch
         run: |
-          git fetch origin "refs/heads/$RUNGHA_PATCH_BRANCH:refs/remotes/origin/$RUNGHA_PATCH_BRANCH"
-          if [[ "$RUNGHA_RELEASE_BRANCH_EXISTS" == "true" ]]; then
-            git fetch origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/remotes/origin/$RUNGHA_RELEASE_BRANCH"
-            git checkout -B "$RUNGHA_RELEASE_BRANCH" "origin/$RUNGHA_RELEASE_BRANCH"
-          else
-            git fetch origin "refs/tags/$RUNGHA_BASE_VERSION:refs/tags/$RUNGHA_BASE_VERSION"
-            git checkout -B "$RUNGHA_RELEASE_BRANCH" "refs/tags/$RUNGHA_BASE_VERSION"
-          fi
-          TMPRANDOM="$(printf "%04x" $RANDOM)$(printf "%04x" $RANDOM)$(printf "%04x" $RANDOM)"
-          TMPRELEASEBRANCH="copy-${TMPRANDOM}-${RUNGHA_RELEASE_BRANCH}"
-          git push origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/heads/$TMPRELEASEBRANCH"
-          echo "TMPRELEASEBRANCH=$TMPRELEASEBRANCH" >> "$GITHUB_ENV"
+          git fetch origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/remotes/origin/$RUNGHA_RELEASE_BRANCH"
+          git checkout -B "$RUNGHA_RELEASE_BRANCH" "origin/$RUNGHA_RELEASE_BRANCH"
         env:
           RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
-          RUNGHA_RELEASE_BRANCH_EXISTS: ${{ steps.patch.outputs.RELEASE_BRANCH_EXISTS }}
-          RUNGHA_PATCH_BRANCH: ${{ inputs.patchBranch }}
-          RUNGHA_BASE_VERSION: ${{ steps.patch.outputs.BASE_VERSION }}
 
-      - name: Merge patch changes and set version
-        run: |
-          git merge --squash "origin/$RUNGHA_PATCH_BRANCH"
-          npm version --no-git-tag-version "$PATCH_VERSION"
+      - name: Set patch version
+        run: npm version --no-git-tag-version "$RUNGHA_PATCH_VERSION"
         env:
-          RUNGHA_PATCH_BRANCH: ${{ inputs.patchBranch }}
-          PATCH_VERSION: ${{ steps.patch.outputs.PATCH_VERSION }}
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_VERSION }}
 
       - name: Install Dependencies
         run: npm ci
 
-      # The action creates a signed commit on the temporary copy of the release
-      # branch, then updates the checked-out release branch to that commit.
-      - name: Create signed patch commit
+      - name: Create signed patch commit on release branch
         uses: IAreKyleW00t/verified-bot-commit@27699d08b34a5440e6b4385c6ea3651602d26bcc # v1.3.3
         with:
           token: ${{ steps.app-token.outputs.token }}
           files: "**"
           message: ${{ format('Patched version {0}', steps.patch.outputs.PATCH_VERSION) }}
-          ref: ${{ env.TMPRELEASEBRANCH }}
+          ref: ${{ steps.patch.outputs.RELEASE_BRANCH }}
 
       - name: SonarCloud Analysis
         uses: SonarSource/sonarqube-scan-action@aa494459d7c39c106cc77b166de8b4250a32bb97 # v5.1.0
@@ -210,31 +180,124 @@ jobs:
         if: ${{ inputs.nodeAuthToken != '' }}
         run: |
           NPMUSER=$(npm whoami)
+          # NOTE: when using --json, the [[<user>]] arg is ignored and all users are returned (npm 10.9.2)
+          # it's still better to use json than parsing human readable data which may change and to guard
+          # against a user with a weird username like having a colon or whitespace or even "read-write" in its name.
+          # Example invocations:
+          #   $ npm access list collaborators mypackage myuser
+          #   myuser: read-write
+          # vs
+          #   $ npm access list collaborators mypackage myuser --json
+          #   {
+          #     "otheruser": "read-write",
+          #     "myuser": "read-write"
+          #   }
+          # NOTE: need to correctly pass the username as data to the jq script to avoid injections
+          # NOTE: this fails with automation tokens, but works without any auth! hence --userconfig /dev/null
           NPMACCESS=$(npm --userconfig /dev/null access list collaborators --json | jq -r --arg NPMUSER "$NPMUSER" '.[$NPMUSER]')
+          # As per the docs, "Access is either read-write or read-only."
+          # only proceed if everything goes perfectly and we have read-write
+          # NOTE: If npm ever adds more roles like "admin" which should rightfully be
+          # allowed to release, we will have to revisit this, maybe they will
+          # provide a boolean map of permissions instead of just an access name
+          # like github for the actor permission?
           [[ "$NPMACCESS" == "read-write" ]] || exit 1
 
       - name: check npm token type automation
         if: ${{ inputs.nodeAuthToken != '' }}
         run: |
+          # since 09/12/25, granular tokens list all the tokens, this check can now be mandatory
           tokens_json=$(npm token list --json)
+          # the only way to get a token id ('key') is to manually take note
+          # of the key next to the corresponding token. This is annoying for
+          # the user, and also it can get be mixed up, we should check the token directly instead.
+          # With the npm token list --show API, we can only match with the small extract given by json
+          # so we do a best effort not fully dependable check just to catch
+          # mistakes: we should match at least one automation token. The API
+          # return value is something like:
+          # [
+          #   {
+          #     "name": "mytokenbypass2fa",
+          #     "description": "",
+          #     "key": "535d89b7-d7f2-4405-9a34-ddf7a6c7ae32",
+          #     "token": "npm_Fsu6...S47P",
+          #     "expiry": "2025-12-17T13:49:28.149Z",
+          #     "cidr": [],
+          #     "bypass_2fa": true,
+          #     "revoked": null,
+          #     "created": "2025-12-10T13:49:28.199Z",
+          #     "updated": "2025-12-10T13:49:28.199Z",
+          #     "accessed": "2025-12-10T13:49:41.391Z",
+          #     "permissions": [
+          #       {
+          #         "name": "package",
+          #         "action": "write"
+          #       }
+          #     ],
+          #     "scopes": [
+          #       {
+          #         "name": "@gridsuite",
+          #         "type": "package"
+          #       }
+          #     ]
+          #   },
+          #   {
+          #     "name": "mytoken2faenforced",
+          #     "description": "",
+          #     "key": "8a82ae27-32e5-4126-8a9c-2ccf73d7896f",
+          #     "token": "npm_DDKy...0sUt",
+          #     "expiry": "2025-12-17T13:47:00.060Z",
+          #     "cidr": [],
+          #     "bypass_2fa": false,
+          #     "revoked": null,
+          #     "created": "2025-12-10T13:47:00.109Z",
+          #     "updated": "2025-12-10T13:47:00.109Z",
+          #     "accessed": "2025-12-10T13:47:25.380Z",
+          #     "permissions": [
+          #       {
+          #         "name": "package",
+          #         "action": "write"
+          #       },
+          #       {
+          #         "name": "org",
+          #         "action": "write"
+          #       }
+          #     ],
+          #     "scopes": [
+          #       {
+          #         "name": "@gridsuite",
+          #         "type": "package"
+          #       },
+          #       {
+          #         "name": "gridsuite",
+          #         "type": "org"
+          #       }
+          #     ]
+          #   }
+          # ]
           if ! echo "$tokens_json" | jq -r --arg NODE_AUTH_TOKEN $NODE_AUTH_TOKEN '.[] | select((.token | split("...")[0] | inside($NODE_AUTH_TOKEN)) and (.token | split("...")[-1] | inside($NODE_AUTH_TOKEN))) | .bypass_2fa'  | grep "^true$"; then
-            echo "No matching bypass_2fa token found, release would fail because of required 2FA, please check Bypass two-factor authentication (2FA) when creating the token."
-            exit 1
+          echo "No matching bypass_2fa token found, release would fail because of required 2FA, please check Bypass two-factor authentication (2FA) when creating the token."
+          exit 1
           fi
+          # NOTE: we could check the scopes and permissions if we wanted to
+          # detect more cases where the user generated a token that will not
+          # allow to publish.
 
-      - name: Cleanup temporary branch after pre-publish failure
-        if: ${{ failure() && env.TMPRELEASEBRANCH != '' }}
-        run: git push origin ":$TMPRELEASEBRANCH"
-
-      - name: Push release commit and tag
+      - name: Push release branch and tag
         run: |
-          git push origin ":$TMPRELEASEBRANCH"
           git push origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/heads/$RUNGHA_RELEASE_BRANCH"
           git tag "$RUNGHA_PATCH_VERSION"
           git push origin "$RUNGHA_PATCH_VERSION"
         env:
           RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
           RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
+
+#      - name: Publish package from patch tag
+#        run: |
+#          git checkout "$RUNGHA_PATCH_VERSION"
+#          npm publish --provenance
+#        env:
+#          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
 
       - name: Create GitHub Release
         run: |

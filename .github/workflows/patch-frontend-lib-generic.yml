@@ -7,7 +7,7 @@ on:
         description: 'GitHub App ID for authentication'
         required: true
         type: string
-      patchBranch:
+      releaseBranch:
         description: 'Release branch to patch (format: release-vX.Y)'
         required: true
         type: string

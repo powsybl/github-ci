@@ -39,8 +39,8 @@ permissions:
 jobs:
   patch:
     runs-on: ubuntu-latest
-    environment:
-      name: ${{ inputs.environment }}
+#    environment:
+#      name: ${{ inputs.environment }}
     steps:
       # don't allow to disable this check, and for security only succeed if everything goes perfectly and outputs "true"
       # TODO deduplicate this code when github actions allows to easily share a script used

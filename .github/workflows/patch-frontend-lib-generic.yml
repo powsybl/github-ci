@@ -110,14 +110,14 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4 v4.2.2
         with:
           token: ${{ steps.app-token.outputs.token }}
-          ref: ${{ inputs.patchBranch }}
+          ref: ${{ inputs.releaseBranch }}
           fetch-depth: 0
 
       - name: Validate release branch, patch version and tag
         id: patch
         run: |
           if [[ ! "$RUNGHA_RELEASE_BRANCH" =~ ^release-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "Expected patchBranch=release-vX.Y"
+            echo "Expected releaseBranch=release-vX.Y"
             exit 1
           fi
           RELEASE_MAJOR=${BASH_REMATCH[1]}
@@ -133,14 +133,17 @@ jobs:
             echo "Patch version must match release branch $RUNGHA_RELEASE_BRANCH"
             exit 1
           fi
-
+           if git show-ref --verify --quiet "refs/tags/$PATCH_TAG"; then
+             echo "Tag $PATCH_TAG already exists"
+             exit 1
+           fi
           PATCH_TAG="$RUNGHA_PATCH_VERSION"
           PATCH_VERSION="${RUNGHA_PATCH_VERSION#v}"
           echo "RELEASE_BRANCH=$RUNGHA_RELEASE_BRANCH" >> "$GITHUB_OUTPUT"
           echo "PATCH_TAG=$PATCH_TAG" >> "$GITHUB_OUTPUT"
           echo "PATCH_VERSION=$PATCH_VERSION" >> "$GITHUB_OUTPUT"
         env:
-          RUNGHA_RELEASE_BRANCH: ${{ inputs.patchBranch }}
+          RUNGHA_RELEASE_BRANCH: ${{ inputs.releaseBranch }}
           RUNGHA_PATCH_VERSION: ${{ inputs.patchVersion }}
 
       - name: Check out release branch

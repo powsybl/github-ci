@@ -18,8 +18,8 @@ on:
         default: 'release'
         type: string
     secrets:
-      VERSIONBUMP_GHAPP_PRIVATE_KEY:
-        required: true
+#      VERSIONBUMP_GHAPP_PRIVATE_KEY:
+#        required: true
       sonar-token:
         required: true
 
@@ -79,12 +79,12 @@ jobs:
 
       # TODO make a composite action for the next steps to setup git (unless create-github-app-token incorporates all this...)
       # Copied from create-github-app-token README "Configure git CLI for an app's bot user"
-      - name: Generate GitHub App Token
-        id: app-token
-        uses: actions/create-github-app-token@21cfef2b496dd8ef5b904c159339626a10ad380e # v1 v1.11.6
-        with:
-          app-id: ${{ inputs.githubappId }}
-          private-key: ${{ secrets.VERSIONBUMP_GHAPP_PRIVATE_KEY }}
+#      - name: Generate GitHub App Token
+#        id: app-token
+#        uses: actions/create-github-app-token@21cfef2b496dd8ef5b904c159339626a10ad380e # v1 v1.11.6
+#        with:
+#          app-id: ${{ inputs.githubappId }}
+#          private-key: ${{ secrets.VERSIONBUMP_GHAPP_PRIVATE_KEY }}
       - name: Get GitHub App User ID
         id: get-user-id
         run: echo "user-id=$(gh api "/users/${RUNGHA_APP_SLUG}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"

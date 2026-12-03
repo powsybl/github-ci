@@ -291,7 +291,7 @@ jobs:
           RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
           RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
 
-      - name: Publish package from patch tag
+      - name: Publish to NPM
         run: |
           git checkout "$RUNGHA_PATCH_VERSION"
           npm publish --access=public --provenance --no-tag # this is needed when publishing a patch not for the latest release"

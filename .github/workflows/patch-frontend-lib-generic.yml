@@ -77,10 +77,11 @@ jobs:
 
       - name: Mask Node Auth Token
         if: ${{ inputs.nodeAuthToken != '' }}
+        env:
+          NODE_AUTH_TOKEN: ${{ inputs.nodeAuthToken }}
         run: |
-          NODE_AUTH_TOKEN=$(jq -r '.inputs.nodeAuthToken' $GITHUB_EVENT_PATH)
-          echo ::add-mask::$NODE_AUTH_TOKEN
-          echo "NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN" >> $GITHUB_ENV
+          echo "::add-mask::$NODE_AUTH_TOKEN"
+          echo "NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN" >> "$GITHUB_ENV"
 
       - name: Get GitHub App User ID
         id: get-user-id
@@ -133,11 +134,11 @@ jobs:
             echo "Patch version must match release branch $RUNGHA_RELEASE_BRANCH"
             exit 1
           fi
-           if git show-ref --verify --quiet "refs/tags/$PATCH_TAG"; then
-             echo "Tag $PATCH_TAG already exists"
-             exit 1
-           fi
           PATCH_TAG="$RUNGHA_PATCH_VERSION"
+          if git show-ref --verify --quiet "refs/tags/$PATCH_TAG"; then
+            echo "Tag $PATCH_TAG already exists"
+            exit 1
+          fi
           PATCH_VERSION="${RUNGHA_PATCH_VERSION#v}"
           echo "RELEASE_BRANCH=$RUNGHA_RELEASE_BRANCH" >> "$GITHUB_OUTPUT"
           echo "PATCH_TAG=$PATCH_TAG" >> "$GITHUB_OUTPUT"

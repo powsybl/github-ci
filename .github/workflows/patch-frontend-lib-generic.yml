@@ -299,7 +299,8 @@ jobs:
       - name: Publish package from patch tag
         run: |
           git checkout "$RUNGHA_PATCH_VERSION"
-          npm publish --access=public --provenance
+          npm publish --access=public --provenance --no-tag # this is needed when publishing a patch not for the latest release"
+          npm dist-tag rm "$(npm view . name)" false --silent
         env:
           RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
           NODE_AUTH_TOKEN: ${{ env.NODE_AUTH_TOKEN }} # not defined by mask step when using trusted publisher => empty string and still works

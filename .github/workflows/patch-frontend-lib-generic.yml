@@ -1,0 +1,307 @@
+
+name: patch-frontend-lib-generic.yml
+on:
+  workflow_call:
+    inputs:
+      githubappId:
+        description: 'GitHub App ID for authentication'
+        required: true
+        type: string
+      releaseBranch:
+        description: 'Release branch to patch (format: release-vX.Y)'
+        required: true
+        type: string
+      patchVersion:
+        description: 'Patch version to release (format: vX.Y.Z)'
+        required: true
+        type: string
+      environment:
+        required: false
+        default: 'release'
+        type: string
+      nodeAuthToken:
+        description: 'NPM access token (required if Trusted Publisher is not configured on npmjs.com for this project)'
+        required: false
+        type: string
+    secrets:
+#      VERSIONBUMP_GHAPP_PRIVATE_KEY:
+#        required: true
+      sonar-token:
+        required: true
+
+permissions:
+  # Permissions needed for creating a github release (gh release create)
+  # Note: Using broader write permissions as there's no more granular permission specifically for releases operations.
+  contents: write
+  # permission for npm error Provenance generation in GitHub Actions requires "write" access to the "id-token" permission
+  id-token: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+#    environment:
+#      name: ${{ inputs.environment }}
+    steps:
+      # don't allow to disable this check, and for security only succeed if everything goes perfectly and outputs "true"
+      # TODO deduplicate this code when github actions allows to easily share a script used
+      # by reusable workflows. Currently only the workflow file is checked out at the caller
+      # There are no good workarounds to checkout a companion file (script or composite action)
+      - name: Check Actor Permission
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "checking permission=maintain on repo=$GITHUB_REPOSITORY for user=$GITHUB_ACTOR"
+          # no need to escape GITHUB_REPOSITORY and GITHUB_ACTOR because github
+          # names can only contain ASCII letters, digits, and the characters ., # -, and _.
+          # permission: legacy, is actually a role (one per user) and doesn't
+          #   have "maintain" role, only ["none", "read", "write", "admin"]
+          # role_name: one per user, new standard roles, custom roles, "" and
+          #   "push" and "pull" instead of "none" and "read" and "write": "",
+          #   "read", "triage", "write", "maintain", "admin" and also non
+          #   standard custom roles
+          # user.permissions: boolean status only for each standard permissions "pull", "triage", "push", "maintain", "admin"
+          # So the best for now is to use user.permissions I think.
+          # NOTE: the gh api returns a JSON boolean so jq can only output true or false without quotes
+          # (actually even for JSON strings gh's gojq implementation strips the quotes by default unlike jq)
+          allowed=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$GITHUB_ACTOR/permission" --jq '.user.permissions["maintain"]')
+          [[ "$allowed" == "true" ]] || exit 1
+
+      # TODO make a composite action for the next steps to setup git (unless create-github-app-token incorporates all this...)
+      # Copied from create-github-app-token README "Configure git CLI for an app's bot user"
+#      - name: Generate GitHub App Token
+#        id: app-token
+#        uses: actions/create-github-app-token@21cfef2b496dd8ef5b904c159339626a10ad380e # v1 v1.11.6
+#        with:
+#          app-id: ${{ inputs.githubappId }}
+#          private-key: ${{ secrets.VERSIONBUMP_GHAPP_PRIVATE_KEY }}
+
+      - name: Mask Node Auth Token
+        if: ${{ inputs.nodeAuthToken != '' }}
+        run: |
+          NODE_AUTH_TOKEN=$(jq -r '.inputs.nodeAuthToken' $GITHUB_EVENT_PATH)
+          echo ::add-mask::$NODE_AUTH_TOKEN
+          echo "NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN" >> $GITHUB_ENV
+
+      - name: Get GitHub App User ID
+        id: get-user-id
+        run: echo "user-id=$(gh api "/users/${RUNGHA_APP_SLUG}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          RUNGHA_APP_SLUG: ${{ steps.app-token.outputs.app-slug }} # just for defense against script injection
+
+      # git user not used normally anymore because we use the github commit API
+      # to create the commits, but keep this anyway just in case. We do get the
+      # exact same value as the one github uses for creating the signed commits.
+      - name: Setup git user
+        run: |
+          git config --global user.name "${RUNGHA_APP_SLUG}[bot]"
+          git config --global user.email "${RUNGHA_USER_ID}+${RUNGHA_APP_SLUG}[bot]@users.noreply.github.com"
+        env:
+          RUNGHA_APP_SLUG: ${{ steps.app-token.outputs.app-slug }} # just for defense against script injection
+          RUNGHA_USER_ID: ${{ steps.get-user-id.outputs.user-id }} # just for defense against script injection
+
+      - name: Setup Node.js
+        uses: actions/setup-node@cdca7365b2dadb8aad0a33bc7601856ffabcc48e # v4 v4.3.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Checkout sources
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4 v4.2.2
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          ref: ${{ inputs.patchBranch }}
+          fetch-depth: 0
+
+      - name: Validate release branch, patch version and tag
+        id: patch
+        run: |
+          if [[ ! "$RUNGHA_RELEASE_BRANCH" =~ ^release-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected patchBranch=release-vX.Y"
+            exit 1
+          fi
+          RELEASE_MAJOR=${BASH_REMATCH[1]}
+          RELEASE_MINOR=${BASH_REMATCH[2]}
+
+          if [[ ! "$RUNGHA_PATCH_VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected patchVersion=vX.Y.Z"
+            exit 1
+          fi
+          PATCH_MAJOR=${BASH_REMATCH[1]}
+          PATCH_MINOR=${BASH_REMATCH[2]}
+          if [[ "$PATCH_MAJOR" != "$RELEASE_MAJOR" || "$PATCH_MINOR" != "$RELEASE_MINOR" ]]; then
+            echo "Patch version must match release branch $RUNGHA_RELEASE_BRANCH"
+            exit 1
+          fi
+
+          PATCH_TAG="$RUNGHA_PATCH_VERSION"
+          PATCH_VERSION="${RUNGHA_PATCH_VERSION#v}"
+          echo "RELEASE_BRANCH=$RUNGHA_RELEASE_BRANCH" >> "$GITHUB_OUTPUT"
+          echo "PATCH_TAG=$PATCH_TAG" >> "$GITHUB_OUTPUT"
+          echo "PATCH_VERSION=$PATCH_VERSION" >> "$GITHUB_OUTPUT"
+        env:
+          RUNGHA_RELEASE_BRANCH: ${{ inputs.patchBranch }}
+          RUNGHA_PATCH_VERSION: ${{ inputs.patchVersion }}
+
+      - name: Check out release branch
+        run: |
+          git fetch origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/remotes/origin/$RUNGHA_RELEASE_BRANCH"
+          git checkout -B "$RUNGHA_RELEASE_BRANCH" "origin/$RUNGHA_RELEASE_BRANCH"
+        env:
+          RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
+
+      - name: Set patch version
+        run: npm version --no-git-tag-version "$RUNGHA_PATCH_VERSION"
+        env:
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_VERSION }}
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Create signed patch commit on release branch
+        uses: IAreKyleW00t/verified-bot-commit@27699d08b34a5440e6b4385c6ea3651602d26bcc # v1.3.3
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          files: "**"
+          message: ${{ format('Patched version {0}', steps.patch.outputs.PATCH_VERSION) }}
+          ref: ${{ steps.patch.outputs.RELEASE_BRANCH }}
+
+      - name: SonarCloud Analysis
+        uses: SonarSource/sonarqube-scan-action@aa494459d7c39c106cc77b166de8b4250a32bb97 # v5.1.0
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          SONAR_TOKEN: ${{ secrets.sonar-token }}
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
+        with:
+          args: >
+            -Dsonar.branch.name="$RUNGHA_PATCH_VERSION"
+
+      - name: check npm publish rights
+        if: ${{ inputs.nodeAuthToken != '' }}
+        run: |
+          NPMUSER=$(npm whoami)
+          # NOTE: when using --json, the [[<user>]] arg is ignored and all users are returned (npm 10.9.2)
+          # it's still better to use json than parsing human readable data which may change and to guard
+          # against a user with a weird username like having a colon or whitespace or even "read-write" in its name.
+          # Example invocations:
+          #   $ npm access list collaborators mypackage myuser
+          #   myuser: read-write
+          # vs
+          #   $ npm access list collaborators mypackage myuser --json
+          #   {
+          #     "otheruser": "read-write",
+          #     "myuser": "read-write"
+          #   }
+          # NOTE: need to correctly pass the username as data to the jq script to avoid injections
+          # NOTE: this fails with automation tokens, but works without any auth! hence --userconfig /dev/null
+          NPMACCESS=$(npm --userconfig /dev/null access list collaborators --json | jq -r --arg NPMUSER "$NPMUSER" '.[$NPMUSER]')
+          # As per the docs, "Access is either read-write or read-only."
+          # only proceed if everything goes perfectly and we have read-write
+          # NOTE: If npm ever adds more roles like "admin" which should rightfully be
+          # allowed to release, we will have to revisit this, maybe they will
+          # provide a boolean map of permissions instead of just an access name
+          # like github for the actor permission?
+          [[ "$NPMACCESS" == "read-write" ]] || exit 1
+
+      - name: check npm token type automation
+        if: ${{ inputs.nodeAuthToken != '' }}
+        run: |
+          # since 09/12/25, granular tokens list all the tokens, this check can now be mandatory
+          tokens_json=$(npm token list --json)
+          # the only way to get a token id ('key') is to manually take note
+          # of the key next to the corresponding token. This is annoying for
+          # the user, and also it can get be mixed up, we should check the token directly instead.
+          # With the npm token list --show API, we can only match with the small extract given by json
+          # so we do a best effort not fully dependable check just to catch
+          # mistakes: we should match at least one automation token. The API
+          # return value is something like:
+          # [
+          #   {
+          #     "name": "mytokenbypass2fa",
+          #     "description": "",
+          #     "key": "535d89b7-d7f2-4405-9a34-ddf7a6c7ae32",
+          #     "token": "npm_Fsu6...S47P",
+          #     "expiry": "2025-12-17T13:49:28.149Z",
+          #     "cidr": [],
+          #     "bypass_2fa": true,
+          #     "revoked": null,
+          #     "created": "2025-12-10T13:49:28.199Z",
+          #     "updated": "2025-12-10T13:49:28.199Z",
+          #     "accessed": "2025-12-10T13:49:41.391Z",
+          #     "permissions": [
+          #       {
+          #         "name": "package",
+          #         "action": "write"
+          #       }
+          #     ],
+          #     "scopes": [
+          #       {
+          #         "name": "@gridsuite",
+          #         "type": "package"
+          #       }
+          #     ]
+          #   },
+          #   {
+          #     "name": "mytoken2faenforced",
+          #     "description": "",
+          #     "key": "8a82ae27-32e5-4126-8a9c-2ccf73d7896f",
+          #     "token": "npm_DDKy...0sUt",
+          #     "expiry": "2025-12-17T13:47:00.060Z",
+          #     "cidr": [],
+          #     "bypass_2fa": false,
+          #     "revoked": null,
+          #     "created": "2025-12-10T13:47:00.109Z",
+          #     "updated": "2025-12-10T13:47:00.109Z",
+          #     "accessed": "2025-12-10T13:47:25.380Z",
+          #     "permissions": [
+          #       {
+          #         "name": "package",
+          #         "action": "write"
+          #       },
+          #       {
+          #         "name": "org",
+          #         "action": "write"
+          #       }
+          #     ],
+          #     "scopes": [
+          #       {
+          #         "name": "@gridsuite",
+          #         "type": "package"
+          #       },
+          #       {
+          #         "name": "gridsuite",
+          #         "type": "org"
+          #       }
+          #     ]
+          #   }
+          # ]
+          if ! echo "$tokens_json" | jq -r --arg NODE_AUTH_TOKEN $NODE_AUTH_TOKEN '.[] | select((.token | split("...")[0] | inside($NODE_AUTH_TOKEN)) and (.token | split("...")[-1] | inside($NODE_AUTH_TOKEN))) | .bypass_2fa'  | grep "^true$"; then
+          echo "No matching bypass_2fa token found, release would fail because of required 2FA, please check Bypass two-factor authentication (2FA) when creating the token."
+          exit 1
+          fi
+          # NOTE: we could check the scopes and permissions if we wanted to
+          # detect more cases where the user generated a token that will not
+          # allow to publish.
+
+      - name: Push release branch and tag
+        run: |
+          git push origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/heads/$RUNGHA_RELEASE_BRANCH"
+          git tag "$RUNGHA_PATCH_VERSION"
+          git push origin "$RUNGHA_PATCH_VERSION"
+        env:
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
+          RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
+
+#      - name: Publish package from patch tag
+#        run: |
+#          git checkout "$RUNGHA_PATCH_VERSION"
+#          npm publish --provenance
+#        env:
+#          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
+
+      - name: Create GitHub Release
+        run: |
+          gh release create "$RUNGHA_PATCH_VERSION" --generate-notes
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}

@@ -1,25 +1,25 @@
 on:
   workflow_call:
     inputs:
-      githubappId:
-        description: 'GitHub App ID for authentication'
+      patchVersion:
+        description: 'Patch version to release (format: vX.Y.Z)'
         required: true
         type: string
       releaseBranch:
         description: 'Release branch to patch (format: release-vX.Y)'
         required: true
         type: string
-      patchVersion:
-        description: 'Patch version to release (format: vX.Y.Z)'
+      nodeAuthToken:
+        description: 'NPM access token (required if Trusted Publisher is not configured on npmjs.com for this project)'
+        required: false
+        type: string
+      githubappId:
+        description: 'GitHub App ID for authentication'
         required: true
         type: string
       environment:
         required: false
         default: 'release'
-        type: string
-      nodeAuthToken:
-        description: 'NPM access token (required if Trusted Publisher is not configured on npmjs.com for this project)'
-        required: false
         type: string
     secrets:
       VERSIONBUMP_GHAPP_PRIVATE_KEY:
@@ -64,55 +64,7 @@ jobs:
           allowed=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$GITHUB_ACTOR/permission" --jq '.user.permissions["maintain"]')
           [[ "$allowed" == "true" ]] || exit 1
 
-      # TODO make a composite action for the next steps to setup git (unless create-github-app-token incorporates all this...)
-      # Copied from create-github-app-token README "Configure git CLI for an app's bot user"
-      - name: Generate GitHub App Token
-        id: app-token
-        uses: actions/create-github-app-token@21cfef2b496dd8ef5b904c159339626a10ad380e # v1 v1.11.6
-        with:
-          app-id: ${{ inputs.githubappId }}
-          private-key: ${{ secrets.VERSIONBUMP_GHAPP_PRIVATE_KEY }}
-
-      - name: Mask Node Auth Token
-        if: ${{ inputs.nodeAuthToken != '' }}
-        env:
-          NODE_AUTH_TOKEN: ${{ inputs.nodeAuthToken }}
-        run: |
-          echo "::add-mask::$NODE_AUTH_TOKEN"
-          echo "NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN" >> "$GITHUB_ENV"
-
-      - name: Get GitHub App User ID
-        id: get-user-id
-        run: echo "user-id=$(gh api "/users/${RUNGHA_APP_SLUG}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          RUNGHA_APP_SLUG: ${{ steps.app-token.outputs.app-slug }} # just for defense against script injection
-
-      # git user not used normally anymore because we use the github commit API
-      # to create the commits, but keep this anyway just in case. We do get the
-      # exact same value as the one github uses for creating the signed commits.
-      - name: Setup git user
-        run: |
-          git config --global user.name "${RUNGHA_APP_SLUG}[bot]"
-          git config --global user.email "${RUNGHA_USER_ID}+${RUNGHA_APP_SLUG}[bot]@users.noreply.github.com"
-        env:
-          RUNGHA_APP_SLUG: ${{ steps.app-token.outputs.app-slug }} # just for defense against script injection
-          RUNGHA_USER_ID: ${{ steps.get-user-id.outputs.user-id }} # just for defense against script injection
-
-      - name: Setup Node.js
-        uses: actions/setup-node@cdca7365b2dadb8aad0a33bc7601856ffabcc48e # v4 v4.3.0
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-
-      - name: Checkout sources
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4 v4.2.2
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          ref: ${{ inputs.releaseBranch }}
-          fetch-depth: 0
-
-      - name: Validate release branch, patch version and tag
+      - name: Validate release branch and patch version
         id: patch
         run: |
           if [[ ! "$RUNGHA_RELEASE_BRANCH" =~ ^release-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
@@ -145,38 +97,50 @@ jobs:
           RUNGHA_RELEASE_BRANCH: ${{ inputs.releaseBranch }}
           RUNGHA_PATCH_VERSION: ${{ inputs.patchVersion }}
 
-      - name: Check out release branch
+      - name: Mask Node Auth Token
+        if: ${{ inputs.nodeAuthToken != '' }}
+        env:
+          NODE_AUTH_TOKEN: ${{ inputs.nodeAuthToken }}
         run: |
-          git fetch origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/remotes/origin/$RUNGHA_RELEASE_BRANCH"
-          git checkout -B "$RUNGHA_RELEASE_BRANCH" "origin/$RUNGHA_RELEASE_BRANCH"
+          echo "::add-mask::$NODE_AUTH_TOKEN"
+          echo "NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN" >> "$GITHUB_ENV"
+
+      - name: Generate GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@21cfef2b496dd8ef5b904c159339626a10ad380e # v1 v1.11.6
+        with:
+          app-id: ${{ inputs.githubappId }}
+          private-key: ${{ secrets.VERSIONBUMP_GHAPP_PRIVATE_KEY }}
+      - name: Get GitHub App User ID
+        id: get-user-id
+        run: echo "user-id=$(gh api "/users/${RUNGHA_APP_SLUG}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"
         env:
-          RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          RUNGHA_APP_SLUG: ${{ steps.app-token.outputs.app-slug }} # just for defense against script injection
 
-      - name: Set patch version
-        run: npm version --no-git-tag-version "$RUNGHA_PATCH_VERSION"
+      # git user not used normally anymore because we use the github commit API
+      # to create the commits, but keep this anyway just in case. We do get the
+      # exact same value as the one github uses for creating the signed commits.
+      - name: Setup git user
+        run: |
+          git config --global user.name "${RUNGHA_APP_SLUG}[bot]"
+          git config --global user.email "${RUNGHA_USER_ID}+${RUNGHA_APP_SLUG}[bot]@users.noreply.github.com"
         env:
-          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_VERSION }}
+          RUNGHA_APP_SLUG: ${{ steps.app-token.outputs.app-slug }} # just for defense against script injection
+          RUNGHA_USER_ID: ${{ steps.get-user-id.outputs.user-id }} # just for defense against script injection
 
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: Create signed patch commit on release branch
-        uses: IAreKyleW00t/verified-bot-commit@27699d08b34a5440e6b4385c6ea3651602d26bcc # v1.3.3
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4 v4.2.2
         with:
           token: ${{ steps.app-token.outputs.token }}
-          files: "**"
-          message: ${{ format('Patched version {0}', steps.patch.outputs.PATCH_VERSION) }}
-          ref: ${{ steps.patch.outputs.RELEASE_BRANCH }}
+          ref: ${{ inputs.releaseBranch }}
+          fetch-depth: 0
 
-      - name: SonarCloud Analysis
-        uses: SonarSource/sonarqube-scan-action@aa494459d7c39c106cc77b166de8b4250a32bb97 # v5.1.0
-        env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          SONAR_TOKEN: ${{ secrets.sonar-token }}
-          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
+      - name: Setup Node.js
+        uses: actions/setup-node@cdca7365b2dadb8aad0a33bc7601856ffabcc48e # v4 v4.3.0
         with:
-          args: >
-            -Dsonar.branch.name="$RUNGHA_PATCH_VERSION"
+          node-version: 24
+          registry-url: https://registry.npmjs.org
 
       - name: check npm publish rights
         if: ${{ inputs.nodeAuthToken != '' }}
@@ -284,6 +248,39 @@ jobs:
           # NOTE: we could check the scopes and permissions if we wanted to
           # detect more cases where the user generated a token that will not
           # allow to publish.
+
+      - name: Check out release branch
+        run: |
+          git fetch origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/remotes/origin/$RUNGHA_RELEASE_BRANCH"
+          git checkout -B "$RUNGHA_RELEASE_BRANCH" "origin/$RUNGHA_RELEASE_BRANCH"
+        env:
+          RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
+
+      - name: Set patch version
+        run: npm version --no-git-tag-version "$RUNGHA_PATCH_VERSION"
+        env:
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_VERSION }}
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Create signed patch commit on release branch
+        uses: IAreKyleW00t/verified-bot-commit@27699d08b34a5440e6b4385c6ea3651602d26bcc # v1.3.3
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          files: "**"
+          message: ${{ format('Patched version {0}', steps.patch.outputs.PATCH_VERSION) }}
+          ref: ${{ steps.patch.outputs.RELEASE_BRANCH }}
+
+      - name: SonarCloud Analysis
+        uses: SonarSource/sonarqube-scan-action@aa494459d7c39c106cc77b166de8b4250a32bb97 # v5.1.0
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          SONAR_TOKEN: ${{ secrets.sonar-token }}
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
+        with:
+          args: >
+            -Dsonar.branch.name="$RUNGHA_PATCH_VERSION"
 
       - name: Push release branch and tag
         run: |

@@ -99,11 +99,10 @@ jobs:
 
       - name: Mask Node Auth Token
         if: ${{ inputs.nodeAuthToken != '' }}
-        env:
-          NODE_AUTH_TOKEN: ${{ inputs.nodeAuthToken }}
         run: |
-          echo "::add-mask::$NODE_AUTH_TOKEN"
-          echo "NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN" >> "$GITHUB_ENV"
+          NODE_AUTH_TOKEN=$(jq -r '.inputs.nodeAuthToken' $GITHUB_EVENT_PATH)
+          echo ::add-mask::$NODE_AUTH_TOKEN
+          echo "NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN" >> $GITHUB_ENV
 
       - name: Generate GitHub App Token
         id: app-token

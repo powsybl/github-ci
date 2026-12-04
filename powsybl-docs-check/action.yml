@@ -1,0 +1,45 @@
+name: "Docs validation"
+description: "Build the documentation in strict mode, failing on warnings"
+
+inputs:
+  docs_directory:
+    default: 'docs'
+    description: Directory containing the Sphinx documentation
+  requirements_file:
+    default: 'requirements.txt'
+    description: Requirements file, relative to docs_directory
+  python_version:
+    default: '3.12'
+    description: Python version used to build the documentation
+
+outputs:
+  result:
+    description: "Result of the documentation build: success or failure"
+    value: ${{ steps.build.outputs.result }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python_version }}
+
+    - name: Install requirements
+      shell: bash
+      working-directory: ${{ inputs.docs_directory }}
+      env:
+        REQUIREMENTS_FILE: ${{ inputs.requirements_file }}
+      run: pip install -r "$REQUIREMENTS_FILE"
+
+    - name: Build docs
+      id: build
+      shell: bash
+      working-directory: ${{ inputs.docs_directory }}
+      run: |
+        if make html SPHINXOPTS="-W --keep-going"; then
+          echo "result=success" >> "$GITHUB_OUTPUT"
+        else
+          echo "result=failure" >> "$GITHUB_OUTPUT"
+          exit 1
+        fi

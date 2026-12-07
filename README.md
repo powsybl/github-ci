@@ -3,6 +3,10 @@ Generic CI workflows for PowSyBl repositories
 
 ## Available composite actions
 
+- [Setup Dev CI](#setup-dev-ci-)
+- [Fork CI](#fork-ci--pull-requests-coming-from-forks)
+- [Docs validation CI](#docs-validation)
+
 ### Setup Dev CI ⚡
 Default composite GitHub Action for PowSyBl Java projects.
 

@@ -183,7 +183,6 @@ jobs:
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
       - uses: powsybl/github-ci/powsybl-docs-check@<major version>
 ```
 

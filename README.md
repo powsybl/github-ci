@@ -33,14 +33,14 @@ jobs:
 
 #### Inputs
 
-| Input                | Required | Default                    | Description                |
-|----------------------|----------|----------------------------|----------------------------|
-| `sonar_projectKey`   | ✅       | —                          | SonarCloud project key     |
-| `sonar_token`        | ✅       | —                          | Sonar token                |
-| `maven_args_ubuntu`  | ❌       | `-B -Pjacoco install` | Maven arguments on Ubuntu  |
-| `maven_args_windows` | ❌       | `-B verify`           | Maven arguments on Windows |
-| `maven_args_macos`   | ❌       | `-B verify`           | Maven arguments on macOS   |
-| `use_mvnw`           | ❌       | `true`                     | Use the Maven wrapper (mvnw) if available, otherwise use the system Maven (mvn)|
+| Input                | Required | Default               | Description                                                                    |
+|----------------------|----------|-----------------------|--------------------------------------------------------------------------------|
+| `sonar_projectKey`   | ✅       | —                     | SonarCloud project key                                                         |
+| `sonar_token`        | ✅       | —                     | Sonar token                                                                    |
+| `maven_args_ubuntu`  | ❌       | `-B -Pjacoco install` | Maven arguments on Ubuntu                                                      |
+| `maven_args_windows` | ❌       | `-B verify`           | Maven arguments on Windows                                                     |
+| `maven_args_macos`   | ❌       | `-B verify`           | Maven arguments on macOS                                                       |
+| `use_mvnw`           | ❌       | `true`                | Use the Maven wrapper (mvnw) if available, otherwise use the system Maven (mvn)|
 
 #### Outputs
 
@@ -138,17 +138,17 @@ jobs:
 
 #### Inputs
 
-| Input                 | Action | Required | Default                    | Description                                                                                                                                                                                                                                     |
-|-----------------------|--------|----------|----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `sonar_projectKey`    | sonar  | ✅       | —                          | SonarCloud project key                                                                                                                                                                                                                          |
-| `sonar_token`         | sonar  | ✅       | —                          | Sonar token                                                                                                                                                                                                                                     |
-| `distribution_module` | both   | ❌       | `.`                        | Module (relative to `working_directory`) regrouping `target/dependency` and the Jacoco report (`target/site/jacoco-aggregate/jacoco.xml`, or `target/site/jacoco/jacoco.xml` for a single-module project). Keep `.` for a single-module project |
-| `working_directory`   | both   | ❌       | `.`                        | Maven project directory (e.g. Java part of a mixed repository). Same value in both actions                                                                                                                                                      |
-| `java_version`        | both   | ❌       | `21`                       | Java version                                                                                                                                                                                                                                    |
+| Input                 | Action | Required | Default               | Description                                                                                                                                                                                                                                     |
+|-----------------------|--------|----------|-----------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `sonar_projectKey`    | sonar  | ✅       | —                     | SonarCloud project key                                                                                                                                                                                                                          |
+| `sonar_token`         | sonar  | ✅       | —                     | Sonar token                                                                                                                                                                                                                                     |
+| `distribution_module` | both   | ❌       | `.`                   | Module (relative to `working_directory`) regrouping `target/dependency` and the Jacoco report (`target/site/jacoco-aggregate/jacoco.xml`, or `target/site/jacoco/jacoco.xml` for a single-module project). Keep `.` for a single-module project |
+| `working_directory`   | both   | ❌       | `.`                   | Maven project directory (e.g. Java part of a mixed repository). Same value in both actions                                                                                                                                                      |
+| `java_version`        | both   | ❌       | `21`                  | Java version                                                                                                                                                                                                                                    |
 | `maven_args_ubuntu`   | build  | ❌       | `-B -Pjacoco install` | Maven arguments on Ubuntu                                                                                                                                                                                                                       |
 | `maven_args_windows`  | build  | ❌       | `-B verify`           | Maven arguments on Windows                                                                                                                                                                                                                      |
 | `maven_args_macos`    | build  | ❌       | `-B verify`           | Maven arguments on macOS                                                                                                                                                                                                                        |
-| `use_mvnw`           | build   | ❌       | `true`                     | Use the Maven wrapper (mvnw) if it exists in `working_directory`, otherwise use the system Maven (mvn) |
+| `use_mvnw`           | build   | ❌       | `true`                | Use the Maven wrapper (mvnw) if it exists in `working_directory`, otherwise use the system Maven (mvn)                                                                                                                                          |
 
 #### Outputs
 

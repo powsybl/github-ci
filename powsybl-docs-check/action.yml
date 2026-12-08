@@ -1,0 +1,98 @@
+name: "Docs validation"
+description: "Build the documentation in strict mode, failing on warnings"
+
+inputs:
+  docs_directory:
+    default: 'docs'
+    description: Directory containing the Sphinx documentation
+  requirements_file:
+    default: 'requirements.txt'
+    description: Requirements file, relative to docs_directory
+  python_version:
+    default: '3.12'
+    description: Python version used to build the documentation
+
+outputs:
+  result:
+    description: "Result of the documentation build: success or failure"
+    value: ${{ steps.build.outputs.result }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Checkout sources
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python_version }}
+
+    - name: Install requirements
+      shell: bash
+      working-directory: ${{ inputs.docs_directory }}
+      env:
+        REQUIREMENTS_FILE: ${{ inputs.requirements_file }}
+      run: pip install -r "$REQUIREMENTS_FILE"
+
+    - name: Build docs
+      id: build
+      shell: bash
+      working-directory: ${{ inputs.docs_directory }}
+      run: |
+        warnings_file="${{ runner.temp }}/sphinx-warnings.log"
+        rm -f "$warnings_file"
+        echo "warnings_file=$warnings_file" >> "$GITHUB_OUTPUT"
+        if make html SPHINXOPTS="-W --keep-going -w $warnings_file"; then
+          status=success
+        else
+          status=failure
+        fi
+        if [ -f "$warnings_file" ]; then cat "$warnings_file"; fi
+        echo "result=$status" >> "$GITHUB_OUTPUT"
+        if [ "$status" = failure ]; then exit 1; fi
+    - name: Comment documentation warnings on the pull request
+      if: >-
+        always() && steps.build.outputs.result != '' &&
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      continue-on-error: true
+      uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+      env:
+        BUILD_RESULT: ${{ steps.build.outputs.result }}
+        WARNINGS_FILE: ${{ steps.build.outputs.warnings_file }}
+      with:
+        script: |
+          const fs = require('fs');
+          const marker = '<!-- powsybl-docs-check -->';
+          const { owner, repo } = context.repo;
+          const issue_number = context.payload.pull_request.number;
+          const comments = await github.paginate(github.rest.issues.listComments, {
+            owner, repo, issue_number,
+          });
+          for (const comment of comments.filter(c => c.body && c.body.includes(marker))) {
+            await github.rest.issues.deleteComment({ owner, repo, comment_id: comment.id });
+          }
+          if (process.env.BUILD_RESULT !== 'failure') {
+            return;
+          }
+          const file = process.env.WARNINGS_FILE;
+          let warnings = file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '';
+          if (!warnings) {
+            warnings = 'The build failed but no warning details were captured. See the workflow logs.';
+          }
+          const workspace = process.env.GITHUB_WORKSPACE;
+          if (workspace) {
+            warnings = warnings.split(workspace + '/').join('');
+          }
+          const maxLength = 60000;
+          if (warnings.length > maxLength) {
+            warnings = warnings.substring(0, maxLength) + '\n... (truncated, see the workflow logs)';
+          }
+          const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+          const body = `${marker}\n### 📚 ❌ Documentation build failed\n\n` +
+            `The documentation build runs in strict mode and reports the following warnings ([workflow run](${runUrl})):\n\n` +
+            '```\n' + warnings + '\n```';
+          await github.rest.issues.createComment({ owner, repo, issue_number, body });

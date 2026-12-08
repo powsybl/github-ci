@@ -83,12 +83,16 @@ runs:
           if (!warnings) {
             warnings = 'The build failed but no warning details were captured. See the workflow logs.';
           }
+          const workspace = process.env.GITHUB_WORKSPACE;
+          if (workspace) {
+            warnings = warnings.split(workspace + '/').join('');
+          }
           const maxLength = 60000;
           if (warnings.length > maxLength) {
             warnings = warnings.substring(0, maxLength) + '\n... (truncated, see the workflow logs)';
           }
           const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
-          const body = `${marker}\n### ❌ Documentation build failed\n\n` +
+          const body = `${marker}\n### 📚 ❌ Documentation build failed\n\n` +
             `The documentation build runs in strict mode and reports the following warnings ([workflow run](${runUrl})):\n\n` +
             '```\n' + warnings + '\n```';
           await github.rest.issues.createComment({ owner, repo, issue_number, body });

@@ -248,13 +248,6 @@ jobs:
           # detect more cases where the user generated a token that will not
           # allow to publish.
 
-      - name: Check out release branch
-        run: |
-          git fetch origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/remotes/origin/$RUNGHA_RELEASE_BRANCH"
-          git checkout -B "$RUNGHA_RELEASE_BRANCH" "origin/$RUNGHA_RELEASE_BRANCH"
-        env:
-          RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
-
       - name: Set patch version
         run: npm version --no-git-tag-version "$RUNGHA_PATCH_VERSION"
         env:
@@ -271,6 +264,15 @@ jobs:
           message: ${{ format('Patched version {0}', steps.patch.outputs.PATCH_VERSION) }}
           ref: ${{ steps.patch.outputs.RELEASE_BRANCH }}
 
+      - name: Push release branch and tag
+        run: |
+          git push origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/heads/$RUNGHA_RELEASE_BRANCH"
+          git tag "$RUNGHA_PATCH_VERSION"
+          git push origin "$RUNGHA_PATCH_VERSION"
+        env:
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
+          RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
+
       - name: SonarCloud Analysis
         uses: SonarSource/sonarqube-scan-action@aa494459d7c39c106cc77b166de8b4250a32bb97 # v5.1.0
         env:
@@ -281,19 +283,11 @@ jobs:
           args: >
             -Dsonar.branch.name="$RUNGHA_PATCH_VERSION"
 
-      - name: Push release branch and tag
-        run: |
-          git push origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/heads/$RUNGHA_RELEASE_BRANCH"
-          git tag "$RUNGHA_PATCH_VERSION"
-          git push origin "$RUNGHA_PATCH_VERSION"
-        env:
-          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
-          RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
-
       - name: Publish to NPM
         run: |
           git checkout "$RUNGHA_PATCH_VERSION"
-          npm publish --access=public --provenance --no-tag # this is needed when publishing a patch not for the latest release"
+          npm publish --access=public --provenance \
+            --no-tag # this is needed when publishing a patch not for the latest release
           npm dist-tag rm "$(npm view . name)" false --silent
         env:
           RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}

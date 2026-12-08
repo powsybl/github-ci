@@ -3,6 +3,10 @@ Generic CI workflows for PowSyBl repositories
 
 ## Available composite actions
 
+- [Setup Dev CI](#setup-dev-ci-)
+- [Fork CI](#fork-ci--pull-requests-coming-from-forks)
+- [Docs validation CI](#docs-validation)
+
 ### Setup Dev CI ⚡
 Default composite GitHub Action for PowSyBl Java projects.
 
@@ -164,3 +168,42 @@ jobs:
 - Symlinks, `sonar-project.properties` and `.sonarcloud.properties` from the fork are removed; only expected build outputs (`target/classes`, `target/generated-sources`, `target/dependency`, aggregated Jacoco report) are taken from the artifact; unsafe paths are ignored.
 - No Maven cache in the privileged job; the artifact is deleted after the analysis.
 - The repository must run the build with the `jacoco` profile producing `<distribution_module>/target/dependency` and the aggregated report.
+
+### Docs validation
+Composite GitHub Action to check that the Sphinx documentation builds without warnings.
+
+#### What it does
+- Setup Python
+- Install the documentation requirements
+- Build the HTML documentation in strict mode (`-W --keep-going`): any warning fails the build.
+
+#### Usage
+```yaml
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: powsybl/github-ci/powsybl-docs-check@<major version>
+```
+
+#### Inputs
+
+| Input               | Required | Default            | Description                                 |
+|---------------------|----------|--------------------|---------------------------------------------|
+| `docs_directory`    | ❌       | `docs`             | Directory containing the Sphinx documentation |
+| `requirements_file` | ❌       | `requirements.txt` | Requirements file, relative to `docs_directory` |
+| `python_version`    | ❌       | `3.12`             | Python version used to build the documentation |
+
+#### Outputs
+
+| Output   | Description                                    |
+|----------|------------------------------------------------|
+| `result` | Result of the documentation build: `success` or `failure` |
+
+#### Requirements
+
+- The documentation directory must contain a Sphinx `Makefile`.
+- The calling job needs the `pull-requests: write` permission to write the potential warnings as a comment on the PR. This step is skipped for pull requests coming from forks, where the token is read-only.
+- Supported OS: `Linux`

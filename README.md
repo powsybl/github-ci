@@ -182,6 +182,8 @@ Composite GitHub Action to check that the Sphinx documentation builds without wa
 jobs:
   docs:
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
     steps:
       - uses: powsybl/github-ci/powsybl-docs-check@<major version>
 ```
@@ -203,4 +205,5 @@ jobs:
 #### Requirements
 
 - The documentation directory must contain a Sphinx `Makefile`.
+- The calling job needs the `pull-requests: write` permission to write the potential warnings as a comment on the PR. This step is skipped for pull requests coming from forks, where the token is read-only.
 - Supported OS: `Linux`

@@ -262,41 +262,40 @@ jobs:
           message: ${{ format('Patched version {0}', steps.patch.outputs.PATCH_VERSION) }}
           ref: ${{ steps.patch.outputs.RELEASE_BRANCH }}
 
-#      - name: Push release branch and tag
-#        run: |
-#          git push origin "refs/heads/$RUNGHA_RELEASE_BRANCH:refs/heads/$RUNGHA_RELEASE_BRANCH"
-#          git tag "$RUNGHA_PATCH_VERSION"
-#          git push origin "$RUNGHA_PATCH_VERSION"
-#        env:
-#          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
-#          RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
-#
-#      - name: Install Dependencies
-#        run: npm ci
-#
-#      - name: SonarCloud Analysis
-#        uses: SonarSource/sonarqube-scan-action@aa494459d7c39c106cc77b166de8b4250a32bb97 # v5.1.0
-#        env:
-#          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-#          SONAR_TOKEN: ${{ secrets.sonar-token }}
-#          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
-#        with:
-#          args: >
-#            -Dsonar.branch.name="$RUNGHA_PATCH_VERSION"
-#
-#      - name: Publish to NPM
-#        run: |
-#          git checkout "$RUNGHA_PATCH_VERSION"
-#          npm publish --access=public --provenance \
-#            --no-tag # this is needed when publishing a patch not for the latest release
-#          npm dist-tag rm "$(npm view . name)" false --silent
-#        env:
-#          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
-#          NODE_AUTH_TOKEN: ${{ env.NODE_AUTH_TOKEN }} # not defined by mask step when using trusted publisher => empty string and still works
-#
-#      - name: Create GitHub Release
-#        run: |
-#          gh release create "$RUNGHA_PATCH_VERSION" --generate-notes
-#        env:
-#          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-#          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
+      - name: Push release branch and tag
+        run: |
+          git tag "$RUNGHA_PATCH_VERSION"
+          git push origin "$RUNGHA_PATCH_VERSION"
+        env:
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
+          RUNGHA_RELEASE_BRANCH: ${{ steps.patch.outputs.RELEASE_BRANCH }}
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: SonarCloud Analysis
+        uses: SonarSource/sonarqube-scan-action@aa494459d7c39c106cc77b166de8b4250a32bb97 # v5.1.0
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          SONAR_TOKEN: ${{ secrets.sonar-token }}
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
+        with:
+          args: >
+            -Dsonar.branch.name="$RUNGHA_PATCH_VERSION"
+
+      - name: Publish to NPM
+        run: |
+          git checkout "$RUNGHA_PATCH_VERSION"
+          npm publish --access=public --provenance \
+            --no-tag # this is needed when publishing a patch not for the latest release
+          npm dist-tag rm "$(npm view . name)" false --silent
+        env:
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
+          NODE_AUTH_TOKEN: ${{ env.NODE_AUTH_TOKEN }} # not defined by mask step when using trusted publisher => empty string and still works
+
+      - name: Create GitHub Release
+        run: |
+          gh release create "$RUNGHA_PATCH_VERSION" --generate-notes
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}

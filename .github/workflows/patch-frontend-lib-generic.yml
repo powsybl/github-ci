@@ -286,16 +286,16 @@ jobs:
       - name: Publish to NPM
         run: |
           git checkout "$RUNGHA_PATCH_VERSION"
-          echo npm publish --access=public --provenance \
+          npm publish --access=public --provenance \
             --no-tag # this is needed when publishing a patch not for the latest release
-          echo npm dist-tag rm "$(npm view . name)" false --silent
+          npm dist-tag rm "$(npm view . name)" false --silent
         env:
           RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}
           NODE_AUTH_TOKEN: ${{ env.NODE_AUTH_TOKEN }} # not defined by mask step when using trusted publisher => empty string and still works
 
       - name: Create GitHub Release
         run: |
-          echo gh release create "$RUNGHA_PATCH_VERSION" --generate-notes
+          gh release create "$RUNGHA_PATCH_VERSION" --generate-notes
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           RUNGHA_PATCH_VERSION: ${{ steps.patch.outputs.PATCH_TAG }}

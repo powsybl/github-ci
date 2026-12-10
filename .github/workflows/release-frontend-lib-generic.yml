@@ -240,7 +240,6 @@ jobs:
 
       - name: Push main and tag
         run: |
-          git push origin main
           git tag "v$RELEASE_VERSION" main
           git push origin "v$RELEASE_VERSION"
 

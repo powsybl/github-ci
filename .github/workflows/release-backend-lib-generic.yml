@@ -175,7 +175,3 @@ jobs:
           files: "**"
           message: ${{ format('Update SNAPSHOT version to v{0}', steps.versions.outputs.NEXT_VERSION) }}
           ref: main
-
-      - name: Push main
-        run: |
-          git push origin main

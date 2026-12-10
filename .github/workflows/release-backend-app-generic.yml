@@ -113,16 +113,9 @@ jobs:
         env:
           RUNGHA_RELEASE_VERSION: ${{ inputs.releaseVersion }} # just for defense against script injection
 
-      - name: Checkout release branch, push tmp branch for signed commit
+      - name: Checkout release branch
         run: |
           git checkout "release-v${GITHUB_MAJOR_VERSION}.${GITHUB_MINOR_VERSION}"
-          TMPRANDOM="$(printf "%04x" $RANDOM)$(printf "%04x" $RANDOM)$(printf "%04x" $RANDOM)"
-          # random prefix so that it's not protected, but keep release information to give context
-          # can't be protected because the github commit API doesn't allow to create a commit on
-          # protected branch even though we have bypass rights for the token of the app
-          TMPRELEASEBRANCH="copy-${TMPRANDOM}-release-v${GITHUB_MAJOR_VERSION}.${GITHUB_MINOR_VERSION}"
-          git push origin "release-v${GITHUB_MAJOR_VERSION}.${GITHUB_MINOR_VERSION}:$TMPRELEASEBRANCH"
-          echo "TMPRELEASEBRANCH=$TMPRELEASEBRANCH" >> $GITHUB_ENV
 
       - name: Set up JDK 25
         uses: actions/setup-java@b6e674f4b717d7b0ae3baee0fbe79f498905dfde # v1 v1.4.4
@@ -132,21 +125,16 @@ jobs:
       - name: Change Maven version to release version
         run: mvn -ntp --batch-mode versions:set -DgenerateBackupPoms=false -DnewVersion="$GITHUB_SHORT_VERSION"
 
-      # creates a signed commit on the tmp remote branch with our diff, and
-      # then updates (fast-forward) our local branch to this new commit. It
-      # works because the tmp remote branch was a copy of the local branch
-      # before committing.
-      - name: verified-bot-commit for release branch
+      - name: Create signed release commit
         uses: IAreKyleW00t/verified-bot-commit@27699d08b34a5440e6b4385c6ea3651602d26bcc # v1.3.3
         with:
           token: ${{ steps.app-token.outputs.token }}
           files: "**"
           message: ${{ format('Release v{0}', env.GITHUB_SHORT_VERSION) }}
-          ref: ${{ env.TMPRELEASEBRANCH }}
+          ref: ${{ format('release-v{0}.{1}', env.GITHUB_MAJOR_VERSION, env.GITHUB_MINOR_VERSION) }}
 
-      - name: Create local tag and cleanup remote tmp branch
+      - name: Create local tag
         run: |
-          git push origin ":${TMPRELEASEBRANCH}"
           git tag "v$GITHUB_SHORT_VERSION"
 
       - name: Build with Maven
@@ -195,17 +183,6 @@ jobs:
             echo "CURRENT_RELEASE_VERSION=${BASH_REMATCH[1]}" >> $GITHUB_ENV
           fi
 
-      - name: Prepare Update SNAPSHOT version on main (tmp branch for signed commit)
-        if: env.CURRENT_RELEASE_VERSION == env.GITHUB_SHORT_VERSION
-        run: |
-          TMPRANDOM="$(printf "%04x" $RANDOM)$(printf "%04x" $RANDOM)$(printf "%04x" $RANDOM)"
-          # random prefix so that it's not protected, but keep release information to give context
-          # can't be protected because the github commit API doesn't allow to create a commit on
-          # protected branch even though we have bypass rights for the token of the app
-          TMPMAINBRANCH="copy-${TMPRANDOM}-main-v${GITHUB_MAJOR_VERSION}.${GITHUB_MINOR_VERSION}"
-          git push origin "main:$TMPMAINBRANCH"
-          echo "TMPMAINBRANCH=$TMPMAINBRANCH" >> $GITHUB_ENV
-
       - name: Update SNAPSHOT version on main
         if: env.CURRENT_RELEASE_VERSION == env.GITHUB_SHORT_VERSION
         run: |
@@ -214,10 +191,6 @@ jobs:
           mvn --batch-mode versions:set -DgenerateBackupPoms=false -DnewVersion="$GITHUB_MAJOR_VERSION.$minor.0-SNAPSHOT"
           echo "MAIN_MINOR=$minor" >> $GITHUB_ENV
 
-      # creates a signed commit on the tmp remote branch with our diff, and
-      # then updates (fast-forward) our local branch to this new commit. It
-      # works because the tmp remote branch was a copy of the local branch
-      # before committing.
       - name: verified-bot-commit for main branch
         if: env.CURRENT_RELEASE_VERSION == env.GITHUB_SHORT_VERSION
         uses: IAreKyleW00t/verified-bot-commit@27699d08b34a5440e6b4385c6ea3651602d26bcc # v1.3.3
@@ -225,12 +198,11 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           files: "**"
           message: ${{ format('Update SNAPSHOT version to v{0}.{1}.0', env.GITHUB_MAJOR_VERSION, env.MAIN_MINOR) }}
-          ref: ${{ env.TMPMAINBRANCH }}
+          ref: main
 
-      - name: push to main and cleanup remote tmp branch
+      - name: Push main
         if: env.CURRENT_RELEASE_VERSION == env.GITHUB_SHORT_VERSION
         run: |
           next_tag="next-v$GITHUB_MAJOR_VERSION.$MAIN_MINOR"
           git tag "$next_tag"
-          git push origin ":${TMPMAINBRANCH}"
           git push origin main "$next_tag"

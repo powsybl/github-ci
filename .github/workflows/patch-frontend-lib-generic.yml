@@ -2,11 +2,11 @@ on:
   workflow_call:
     inputs:
       patchVersion:
-        description: 'Patch version to release (format: vX.Y.Z)'
+        description: 'Patch version to release (must be vX.Y.(Z+1) for releaseBranch release-vX.Y.Z)'
         required: true
         type: string
       releaseBranch:
-        description: 'Release branch to patch (format: release-vX.Y)'
+        description: 'Release branch to patch (format: release-vX.Y.Z)'
         required: true
         type: string
       nodeAuthToken:
@@ -67,12 +67,13 @@ jobs:
       - name: Validate release branch and patch version
         id: patch
         run: |
-          if [[ ! "$RUNGHA_RELEASE_BRANCH" =~ ^release-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "Expected releaseBranch=release-vX.Y"
+          if [[ ! "$RUNGHA_RELEASE_BRANCH" =~ ^release-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected releaseBranch=release-vX.Y.Z"
             exit 1
           fi
           RELEASE_MAJOR=${BASH_REMATCH[1]}
           RELEASE_MINOR=${BASH_REMATCH[2]}
+          RELEASE_PATCH=${BASH_REMATCH[3]}
 
           if [[ ! "$RUNGHA_PATCH_VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Expected patchVersion=vX.Y.Z"
@@ -80,8 +81,9 @@ jobs:
           fi
           PATCH_MAJOR=${BASH_REMATCH[1]}
           PATCH_MINOR=${BASH_REMATCH[2]}
-          if [[ "$PATCH_MAJOR" != "$RELEASE_MAJOR" || "$PATCH_MINOR" != "$RELEASE_MINOR" ]]; then
-            echo "Patch version must match release branch $RUNGHA_RELEASE_BRANCH"
+          PATCH_PATCH=${BASH_REMATCH[3]}
+          if [[ "$PATCH_MAJOR" != "$RELEASE_MAJOR" || "$PATCH_MINOR" != "$RELEASE_MINOR" || "$PATCH_PATCH" -ne "$((RELEASE_PATCH + 1))" ]]; then
+            echo "Patch version must be the next patch version after $RUNGHA_RELEASE_BRANCH"
             exit 1
           fi
           PATCH_TAG="$RUNGHA_PATCH_VERSION"

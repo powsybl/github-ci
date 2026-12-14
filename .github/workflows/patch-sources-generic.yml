@@ -127,6 +127,6 @@ jobs:
         run: |
           git tag "v$GITHUB_SHORT_VERSION"
 
-      - name: Push release branch and tag
+      - name: Push tag
         run: |
           git push origin "v$GITHUB_SHORT_VERSION"

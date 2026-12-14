@@ -179,7 +179,6 @@ jobs:
           RUNGHA_DOCKER_USERNAME: ${{ inputs.dockerUsername }} # just for defense against script injection
           RUNGHA_DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }} # just for defense against script injection
 
-      - name: Push release branch and tag
+      - name: Push tag
         run: |
-          git push origin "release-v${GITHUB_MAJOR_VERSION}.${GITHUB_MINOR_VERSION}"
           git push origin "v$GITHUB_SHORT_VERSION"

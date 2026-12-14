@@ -129,7 +129,6 @@ jobs:
           push: true
           tags: ${{ inputs.dockerImage }}:${{ env.GITHUB_SHORT_VERSION }}
 
-      - name: Push release branch and tag
+      - name: Push tag
         run: |
-          git push origin "release-v${GITHUB_MAJOR_VERSION}.${GITHUB_MINOR_VERSION}"
           git push origin "v$GITHUB_SHORT_VERSION"

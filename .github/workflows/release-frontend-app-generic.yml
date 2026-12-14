@@ -169,9 +169,8 @@ jobs:
           push: true
           tags: ${{ inputs.dockerImage }}:${{ env.RELEASE_VERSION }}
 
-      - name: Push release branch and tag
+      - name: Push tag
         run: |
-          git push origin "$RELEASE_BRANCH"
           git push origin "v$RELEASE_VERSION"
 
       - name: Checkout main

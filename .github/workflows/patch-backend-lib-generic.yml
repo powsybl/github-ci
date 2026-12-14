@@ -127,7 +127,6 @@ jobs:
         run: |
           git tag "v$RUNGHA_PATCH_VERSION"
           git push origin "v$RUNGHA_PATCH_VERSION"
-          git push origin "$RUNGHA_BRANCH_REF"
         env:
           RUNGHA_PATCH_VERSION: ${{ steps.versions.outputs.PATCH_VERSION }} # just for defense against script injection
           RUNGHA_BRANCH_REF: ${{ inputs.branchRef }} # just for defense against script injection

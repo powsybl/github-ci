@@ -195,9 +195,8 @@ jobs:
           push: true
           tags: ${{ inputs.dockerImage }}:${{ env.RELEASE_VERSION }}
 
-      - name: Push tag and release branch
+      - name: Push tag
         run: |
           git push origin "v$RELEASE_VERSION"
-          git push origin "release-$RUNGHA_INPUT_RELEASE_VERSION"
         env:
           RUNGHA_INPUT_RELEASE_VERSION: ${{ inputs.releaseVersion }} # just for defense against script injection

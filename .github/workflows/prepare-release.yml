@@ -172,7 +172,7 @@ jobs:
         env:
           RUNGHA_GIT_REFERENCE: ${{ inputs.gitReference }} # just for defense against script injection
 
-      - name: Checkout with new branch, push tmp branch for signed commit
+      - name: Checkout with new release branch and push it
         run: |
           git checkout -b "release-v${GITHUB_MAJOR_VERSION}.${GITHUB_MINOR_VERSION}" "$RUNGHA_GIT_REFERENCE"
           git push origin "release-v${GITHUB_MAJOR_VERSION}.${GITHUB_MINOR_VERSION}"

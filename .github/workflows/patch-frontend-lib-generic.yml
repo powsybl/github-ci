@@ -264,7 +264,7 @@ jobs:
           message: ${{ format('Patched version {0}', steps.patch.outputs.PATCH_VERSION) }}
           ref: ${{ steps.patch.outputs.RELEASE_BRANCH }}
 
-      - name: Push release branch and tag
+      - name: Push tag
         run: |
           git tag "$RUNGHA_PATCH_VERSION"
           git push origin "$RUNGHA_PATCH_VERSION"

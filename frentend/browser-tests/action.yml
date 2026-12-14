@@ -1,4 +1,4 @@
-name: "PowSyBl JS: browser tests"
+name: "PowSyBl JS: browser tests with playwright"
 description: "Run vitest Playwright browser tests and upload failure screenshots"
 
 # Prefer running the calling job in:
@@ -28,12 +28,6 @@ runs:
       with:
         node-version: ${{ inputs.node_version }}
         cache: npm
-
-#    - name: Install jq
-#      run: |
-#        apt-get update
-#        apt-get install --yes --no-install-recommends jq
-#      shell: bash
 
     - name: Install dependencies
       run: npm ci

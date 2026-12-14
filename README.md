@@ -1,11 +1,17 @@
 # github-ci
 Generic CI workflows for PowSyBl repositories
 
-## Available composite actions
+## Available composite actions for backend CI
 
 - [Setup Dev CI](#setup-dev-ci-)
 - [Fork CI](#fork-ci--pull-requests-coming-from-forks)
 - [Docs validation CI](#docs-validation)
+
+## Available composite actions for frontend CI
+
+- [Frontend Dev CI](#frontend-dev-ci)
+- [License headers](#license-headers)
+- [Browser tests](#browser-tests)
 
 ### Setup Dev CI ⚡
 Default composite GitHub Action for PowSyBl Java projects.
@@ -207,3 +213,10 @@ jobs:
 - The documentation directory must contain a Sphinx `Makefile`.
 - The calling job needs the `pull-requests: write` permission to write the potential warnings as a comment on the PR. This step is skipped for pull requests coming from forks, where the token is read-only.
 - Supported OS: `Linux`
+
+### frontend Dev CI
+- install, licenses-check, build, unit tests + coverage, Sonar
+### License headers
+- check MPL source headers (skywalking-eyes)
+### Browser tests
+- Vitest Playwright tests + failure screenshots

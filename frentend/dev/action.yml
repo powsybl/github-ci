@@ -1,11 +1,11 @@
-name: "Powsybl JS Dev CI"
-description: "Setup [checkout, install, licenses-check, build (with lint), test, sonar]"
+name: "PowSyBl JS: development"
+description: "Setup [install deps, build (lint), licenses-check, unit tests with coverage, sonar]"
 
 inputs:
   node_version:
     required: false
     default: "24"
-    description: The node version used in the project
+    description: Node js version
   github_token:
     required: true
     description: Github token
@@ -26,24 +26,25 @@ runs:
       uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
       with:
         node-version: ${{ inputs.node_version }}
+        cache: npm
 
     - name: Install dependencies
-      shell: bash
       run: npm ci
+      shell: bash
 
     - name: Licenses check
-      shell: bash
       run: npm run licenses-check
-
-    - name: Build workspaces and root package
       shell: bash
-      run: npm run build:all # exclude lint in code source -> actually build call npm run lint ?
+
+    - name: Build
+      run: npm run build:all # exclude lint in separate step -> actually build call npm run lint also
+      shell: bash
 
     - name: Run tests (+ coverage)
-      shell: bash
       run: npm run test:coverage
+      shell: bash
 
-    - name: SonarCloud Scan # other prop are in defined in sonar-project.properties
+    - name: SonarCloud Scan
       uses: SonarSource/sonarqube-scan-action@299e4b793aaa83bf2aba7c9c14bedbb485688ec4 # v7.1.0
       env:
         GITHUB_TOKEN: ${{ inputs.github_token }}

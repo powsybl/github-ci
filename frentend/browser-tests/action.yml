@@ -29,6 +29,12 @@ runs:
         node-version: ${{ inputs.node_version }}
         cache: npm
 
+#    - name: Install jq
+#      run: |
+#        apt-get update
+#        apt-get install --yes --no-install-recommends jq
+#      shell: bash
+
     - name: Install dependencies
       run: npm ci
       shell: bash
@@ -40,7 +46,7 @@ runs:
     - name: Run browser tests
       env:
         BROWSER_TEST_COMMAND: ${{ inputs.browser_test_command }}
-      run: $env:BROWSER_TEST_COMMAND
+      run: $BROWSER_TEST_COMMAND
       shell: bash
 
     - name: Upload browser failure screenshots

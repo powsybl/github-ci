@@ -1,4 +1,4 @@
-name: "PowSyBl JS: browser tests with playwright"
+name: "PowSyBl: browser tests with playwright"
 description: "Run vitest Playwright browser tests and upload failure screenshots"
 
 # Prefer running the calling job in:
@@ -9,6 +9,10 @@ inputs:
   node_version:
     description: Node.js version
     default: "24"
+  build_command:
+    required: false
+    default: "npm run build:all"
+    description: Build command
   browser_test_command:
     description: default browser test command
     default: "npm run test:browser"
@@ -34,8 +38,8 @@ runs:
       shell: bash
 
     - name: Build
+      run: ${{ inputs.build_command }}
       shell: bash
-      run: npm run build:all
 
     - name: Run browser tests
       env:

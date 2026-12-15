@@ -7,12 +7,6 @@ Generic CI workflows for PowSyBl repositories
 - [Fork CI](#fork-ci--pull-requests-coming-from-forks)
 - [Docs validation CI](#docs-validation)
 
-## Available composite actions for frontend CI
-
-- [Frontend Dev CI](#frontend-dev-ci)
-- [License headers](#license-headers)
-- [Browser tests](#browser-tests)
-
 ### Setup Dev CI ⚡
 Default composite GitHub Action for PowSyBl Java projects.
 
@@ -196,17 +190,17 @@ jobs:
 
 #### Inputs
 
-| Input               | Required | Default            | Description                                 |
-|---------------------|----------|--------------------|---------------------------------------------|
-| `docs_directory`    | ❌       | `docs`             | Directory containing the Sphinx documentation |
+| Input               | Required | Default            | Description                                     |
+|---------------------|----------|--------------------|-------------------------------------------------|
+| `docs_directory`    | ❌       | `docs`             | Directory containing the Sphinx documentation   |
 | `requirements_file` | ❌       | `requirements.txt` | Requirements file, relative to `docs_directory` |
-| `python_version`    | ❌       | `3.12`             | Python version used to build the documentation |
+| `python_version`    | ❌       | `3.12`             | Python version used to build the documentation  |
 
 #### Outputs
 
-| Output   | Description                                    |
-|----------|------------------------------------------------|
-| `result` | Result of the documentation build: `success` or `failure` |
+| Output   | Description                                                |
+|----------|------------------------------------------------------------|
+| `result` | Result of the documentation build: `success` or `failure`  |
 
 #### Requirements
 
@@ -214,9 +208,115 @@ jobs:
 - The calling job needs the `pull-requests: write` permission to write the potential warnings as a comment on the PR. This step is skipped for pull requests coming from forks, where the token is read-only.
 - Supported OS: `Linux`
 
-### frontend Dev CI
-- install, licenses-check, build, unit tests + coverage, Sonar
+## Available composite actions for frontend CI
+
+- [Frontend Dev CI](#frontend-dev-ci)
+- [License headers](#license-headers)
+- [Browser tests](#browser-tests)
+
+### Frontend Dev CI
+Default composite GitHub Action for PowSyBl JavaScript / TypeScript projects.
+
+#### What it does
+- Checkout the project sources
+- Setup Node.js with npm cache
+- Install dependencies (`npm ci`)
+- Run the licenses check
+- Build the project
+- Run unit tests with coverage
+- Run the SonarCloud analysis
+
+#### Usage
+```yaml
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: powsybl/github-ci/frontend/dev@<major version>
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          sonar_token: ${{ secrets.SONAR_TOKEN }}
+```
+#### Inputs
+| Input               | Required | Default                    | Description                     |
+|---------------------|----------|----------------------------|---------------------------------|
+| `github_token`      | ✅       | —                          | GitHub token                    |
+| `sonar_token`       | ✅       | —                          | Sonar token                     |
+| `node_version`      | ❌       | `24`                       | Node.js version                 |
+| `licenses_command`  | ❌       | `npm run licenses-check`   | Licenses check command          |
+| `build_command`     | ❌       | `npm run build:all`        | Build command                   |
+| `test_command`      | ❌       | `npm run test:coverage`    | Unit tests + coverage command   |
+
+#### Requirements
+- Supported OS: `Linux`
+
+<hr/>
+
 ### License headers
-- check MPL source headers (skywalking-eyes)
+Composite GitHub Action to check source file license headers with [Apache SkyWalking Eyes](https://github.com/apache/skywalking-eyes).
+
+#### What it does
+- Checkout the project sources
+- Setup Node.js
+- Check license headers using the configured `.licenserc.yaml`
+
+#### Usage
+```yaml
+jobs:
+  license-headers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: powsybl/github-ci/frontend/license-headers@<major version>
+```
+
+#### Inputs
+
+| Input          | Required | Default                           | Description                         |
+|----------------|----------|-----------------------------------|-------------------------------------|
+| `node_version` | ❌       | `24`                              | Node.js version                     |
+| `config`       | ❌       | `.github/config/.licenserc.yaml`  | Path to the SkyWalking Eyes config  |
+
+#### Requirements
+
+- A SkyWalking Eyes config file must exist at the given `config` path
+- Supported OS: `Linux`
+
+<hr/>
+
 ### Browser tests
-- Vitest Playwright tests + failure screenshots
+Composite GitHub Action to run Vitest Playwright browser tests and upload failure screenshots.
+
+#### What it does
+- Checkout the project sources
+- Setup Node.js with npm cache
+- Install dependencies (`npm ci`)
+- Build the project
+- Run browser tests
+- On failure, upload screenshots as an artifact
+
+#### Usage
+Prefer running the job in a Playwright container:
+
+```yaml
+jobs:
+  browser-tests:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
+    steps:
+      - uses: powsybl/github-ci/frontend/browser-tests@<major version>
+```
+
+#### Inputs
+
+| Input                      | Required | Default                       | Description                           |
+|----------------------------|----------|-------------------------------|---------------------------------------|
+| `node_version`             | ❌       | `24`                          | Node.js version                       |
+| `build_command`            | ❌       | `npm run build:all`           | Build command                         |
+| `browser_test_command`     | ❌       | `npm run test:browser`        | Browser test command                  |
+| `screenshot_artifact_name` | ❌       | `browser-failure-screenshots` | Artifact name for failure screenshots |
+
+#### Requirements
+
+- Failure screenshots are expected under `packages/**/__screenshots__/**/*.png`
+- Supported OS: `Linux`

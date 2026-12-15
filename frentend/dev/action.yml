@@ -1,5 +1,5 @@
-name: "PowSyBl JS: development"
-description: "Setup [install deps, build (lint), licenses-check, unit tests with coverage, sonar]"
+name: "PowSyBl: development"
+description: "Setup [install deps, build (lint), licenses-check, unit tests with coverage and Sonar analysis]"
 
 inputs:
   node_version:
@@ -12,6 +12,18 @@ inputs:
   sonar_token:
     required: true
     description: Sonar token
+  licenses_command:
+    required: false
+    default: "npm run licenses-check"
+    description: Licenses check command
+  build_command:
+    required: false
+    default: "npm run build:all"
+    description: Build command
+  test_command:
+    required: false
+    default: "npm run test:coverage"
+    description: Unit tests with coverage command
 
 runs:
   using: "composite"
@@ -33,15 +45,15 @@ runs:
       shell: bash
 
     - name: Licenses check
-      run: npm run licenses-check
+      run: ${{ inputs.licenses_command }}
       shell: bash
 
     - name: Build
-      run: npm run build:all # exclude lint in separate step -> actually build call npm run lint also
+      run: ${{ inputs.build_command }}
       shell: bash
 
     - name: Run tests (+ coverage)
-      run: npm run test:coverage
+      run: ${{ inputs.test_command }}
       shell: bash
 
     - name: SonarCloud Scan

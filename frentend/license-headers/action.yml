@@ -1,4 +1,4 @@
-name: "PowSyBl JS: license headers"
+name: "PowSyBl: license headers"
 description: "Check source file license headers with Apache SkyWalking Eyes"
 
 inputs:

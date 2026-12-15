@@ -210,11 +210,11 @@ jobs:
 
 ## Available composite actions for frontend CI
 
-- [Frontend Dev CI](#frontend-dev-ci)
+- [Frontend build and test](#frontend-build-and-test)
 - [License headers](#license-headers)
 - [Browser tests](#browser-tests)
 
-### Frontend Dev CI
+### Frontend build and test
 Default composite GitHub Action for PowSyBl JavaScript / TypeScript projects.
 
 #### What it does
@@ -224,7 +224,6 @@ Default composite GitHub Action for PowSyBl JavaScript / TypeScript projects.
 - Run the licenses check
 - Build the project
 - Run unit tests with coverage
-- Run the SonarCloud analysis
 
 #### Usage
 ```yaml
@@ -232,16 +231,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: powsybl/github-ci/frontend/dev@<major version>
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          sonar_token: ${{ secrets.SONAR_TOKEN }}
+      - uses: powsybl/github-ci/frontend/build-and-test@<major version>
 ```
+
 #### Inputs
 | Input               | Required | Default                    | Description                     |
 |---------------------|----------|----------------------------|---------------------------------|
-| `github_token`      | ✅       | —                          | GitHub token                    |
-| `sonar_token`       | ✅       | —                          | Sonar token                     |
 | `node_version`      | ❌       | `24`                       | Node.js version                 |
 | `licenses_command`  | ❌       | `npm run licenses-check`   | Licenses check command          |
 | `build_command`     | ❌       | `npm run build:all`        | Build command                   |

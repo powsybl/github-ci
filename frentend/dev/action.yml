@@ -28,33 +28,12 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Checkout sources
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: powsybl/github-ci/frentend/build-and-test@c967528e27925c6eda1be34b626172435e9e2929
       with:
-        persist-credentials: false
-        fetch-depth: 0
-
-    - name: Node setup
-      uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-      with:
-        node-version: ${{ inputs.node_version }}
-        cache: npm
-
-    - name: Install dependencies
-      run: npm ci
-      shell: bash
-
-    - name: Licenses check
-      run: ${{ inputs.licenses_command }}
-      shell: bash
-
-    - name: Build
-      run: ${{ inputs.build_command }}
-      shell: bash
-
-    - name: Run tests (+ coverage)
-      run: ${{ inputs.test_command }}
-      shell: bash
+        node_version: ${{ inputs.node_version }}
+        licenses_command: ${{ inputs.licenses_command }}
+        build_command: ${{ inputs.build_command }}
+        test_command: ${{ inputs.test_command }}
 
     - name: SonarCloud Scan
       uses: SonarSource/sonarqube-scan-action@299e4b793aaa83bf2aba7c9c14bedbb485688ec4 # v7.1.0

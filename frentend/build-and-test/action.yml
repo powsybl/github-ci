@@ -1,0 +1,51 @@
+name: "PowSyBl: build and test"
+description: "Install deps, licenses-check, build, unit tests with coverage"
+
+inputs:
+  node_version:
+    required: false
+    default: "24"
+    description: Node js version
+  licenses_command:
+    required: false
+    default: "npm run licenses-check"
+    description: Licenses check command
+  build_command:
+    required: false
+    default: "npm run build:all"
+    description: Build command
+  test_command:
+    required: false
+    default: "npm run test:coverage"
+    description: Unit tests with coverage command
+
+runs:
+  using: "composite"
+  steps:
+    - name: Checkout sources
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+
+    - name: Node setup
+      uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      with:
+        node-version: ${{ inputs.node_version }}
+        cache: npm
+
+    - name: Install dependencies
+      run: npm ci
+      shell: bash
+
+    - name: Licenses check
+      run: ${{ inputs.licenses_command }}
+      shell: bash
+
+    - name: Build
+      run: ${{ inputs.build_command }}
+      shell: bash
+
+    - name: Run tests (+ coverage)
+      run: ${{ inputs.test_command }}
+      shell: bash

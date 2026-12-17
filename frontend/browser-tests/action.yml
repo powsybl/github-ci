@@ -1,0 +1,60 @@
+name: "PowSyBl: browser tests with playwright"
+description: "Run vitest Playwright browser tests and upload failure screenshots"
+
+# Prefer running the calling job in:
+#   container:
+#     image: mcr.microsoft.com/playwright:v1.62.1-noble
+
+inputs:
+  node_version:
+    description: Node.js version
+    default: "24"
+  build_command:
+    required: false
+    default: "npm run build:all"
+    description: Build command
+  browser_test_command:
+    description: default browser test command
+    default: "npm run test:browser"
+  screenshot_artifact_name:
+    description: Artifact name for failure screenshots
+    default: "browser-failure-screenshots"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Checkout sources
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      with:
+        node-version: ${{ inputs.node_version }}
+        cache: npm
+
+    - name: Install dependencies
+      run: npm ci
+      shell: bash
+
+    - name: Build
+      run: ${{ inputs.build_command }}
+      shell: bash
+
+    - name: Run browser tests
+      env:
+        BROWSER_TEST_COMMAND: ${{ inputs.browser_test_command }}
+      run: $BROWSER_TEST_COMMAND
+      shell: bash
+
+    - name: Upload browser failure screenshots
+      if: failure() && !cancelled()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      env:
+        SCREENSHOT_ARTIFACT_NAME: ${{ inputs.screenshot_artifact_name }}
+      with:
+        name: ${{ env.SCREENSHOT_ARTIFACT_NAME }}-${{ github.run_id }}
+        retention-days: 7
+        if-no-files-found: ignore
+        path: |
+          packages/**/__screenshots__/**/*.png

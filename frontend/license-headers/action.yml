@@ -1,0 +1,26 @@
+name: "PowSyBl: license headers"
+description: "Check source file license headers with Apache SkyWalking Eyes"
+
+inputs:
+  node_version:
+    description: Node js version
+    default: "24"
+  config:
+    description: Path to .licenserc.yaml
+    default: ".github/config/.licenserc.yaml"
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      with:
+        node-version: ${{ inputs.node_version }}
+
+    - name: Check License Header
+      uses: apache/skywalking-eyes/header@a196742f472feaffafea537ce5a2a4c3c53a8de4 # v0.9.0
+      with:
+        config: ${{ inputs.config }}
